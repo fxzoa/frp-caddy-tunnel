@@ -1,0 +1,60 @@
+{
+	# Disable automatic ACME/external CA; use Cloudflare Origin CA certificate only
+	auto_https off
+}
+
+# Tunnel server healthcheck endpoint: https://t.btczoa.app:8765/healthz
+https://{$TUNNEL_SERVER_HOST:t.btczoa.app}:8765 {
+	tls /etc/caddy/certs/origin.pem /etc/caddy/certs/origin.key
+
+	handle /healthz {
+		respond "OK" 200
+	}
+
+	handle {
+		respond "frp + Caddy Self-Hosted Tunnel Edge ({$TUNNEL_SERVER_HOST:t.btczoa.app}:8765)" 200
+	}
+}
+
+# Wildcard tunnel endpoints: Cloudflare Edge -> https://<subdomain>.btczoa.app:8765 -> frps:8080
+https://*.{$BASE_DOMAIN:btczoa.app}:8765 {
+	tls /etc/caddy/certs/origin.pem /etc/caddy/certs/origin.key
+
+	# Edge Access Token Authentication (Fail-Closed: APP_ACCESS_TOKEN required via .env)
+	# Clients must send either:
+	#   Authorization: Bearer <APP_ACCESS_TOKEN>
+	#   X-Access-Token: <APP_ACCESS_TOKEN>
+	@unauthorized {
+		not header Authorization "Bearer {$APP_ACCESS_TOKEN}"
+		not header X-Access-Token "{$APP_ACCESS_TOKEN}"
+	}
+	handle @unauthorized {
+		header WWW-Authenticate `Bearer realm="auth-realm"`
+		respond "Unauthorized" 401
+	}
+
+	# Optional: Enable Basic Auth to protect all tunneled dev apps
+	# Generate hash with: docker exec frp-caddy-edge caddy hash-password --plaintext 'YourPass'
+	# basic_auth {
+	# 	dev $2a$14$REPLACE_WITH_BCRYPT_HASH
+	# }
+
+	# Optional: Restrict origin access to Cloudflare IPs or corporate egress IPs
+	# @blocked not remote_ip 203.0.113.0/24
+	# respond @blocked "Forbidden" 403
+
+	handle {
+		reverse_proxy frps:8080 {
+			header_up -X-Access-Token
+			header_up Host {host}
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto {scheme}
+		}
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

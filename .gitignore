@@ -1,0 +1,19 @@
+# Secrets & runtime-generated configs
+.env
+frps/frps.toml
+client/frpc.toml
+
+# Cloudflare Origin CA certificate & private key
+certs/*.pem
+certs/*.key
+certs/*.crt
+
+# Downloaded client binaries
+client/bin/
+*.tar.gz
+*.zip
+
+# Logs & OS junk
+*.log
+.DS_Store
+Thumbs.db

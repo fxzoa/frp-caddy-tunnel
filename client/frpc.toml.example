@@ -1,0 +1,30 @@
+# =============================================================================
+# Developer PC Client Configuration (frpc)
+# Copy to client/frpc.toml and replace YOUR_FRP_AUTH_TOKEN
+# Start with: ./client/start-client.sh
+# =============================================================================
+
+serverAddr = "t.btczoa.app"
+serverPort = 443
+
+auth.method = "token"
+auth.token = "CHANGE_ME_STRONG_RANDOM_TOKEN"
+
+# Encrypt tunnel between developer PC and t.btczoa.app:443
+transport.tls.enable = true
+
+# App 1: https://app1.btczoa.app:8765 -> http://127.0.0.1:3000
+[[proxies]]
+name = "web-app1"
+type = "http"
+localIP = "127.0.0.1"
+localPort = 3000
+subdomain = "app1"
+
+# App 2: https://dev-api.btczoa.app:8765 -> http://127.0.0.1:8000
+# [[proxies]]
+# name = "local-api"
+# type = "http"
+# localIP = "127.0.0.1"
+# localPort = 8000
+# subdomain = "dev-api"

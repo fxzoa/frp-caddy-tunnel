@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>frp + Caddy Self-Hosted Tunnel (BaseDomain: btczoa.app) — 技術仕様書＆セットアップ手順書</title>
+  <style>
+    :root {
+      --bg-page: #f8fafc;
+      --bg-card: #ffffff;
+      --bg-subtle: #f1f5f9;
+      --bg-code: #0f172a;
+      --text-code: #e2e8f0;
+      --text-primary: #0f172a;
+      --text-secondary: #334155;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --accent-blue: #2563eb;
+      --accent-indigo: #4f46e5;
+      --accent-emerald: #059669;
+      --accent-amber: #d97706;
+      --accent-rose: #e11d48;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.06);
+      --radius: 12px;
+      --font-sans: "Segoe UI", "BIZ UDPGothic", "Meiryo", "Yu Gothic UI", "Hiragino Kaku Gothic ProN", "Hiragino Sans", sans-serif;
+      --font-mono: "Cascadia Mono", "Consolas", "BIZ UDGothic", "Meiryo", ui-monospace, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 28px 0 64px;
+      background: var(--bg-page);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      width: 90%;
+      max-width: 90vw;
+      margin: 0 auto;
+    }
+
+    /* Header */
+    header.doc-hero {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--accent-emerald);
+      border-radius: var(--radius);
+      padding: 26px 32px;
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 20px;
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .badge-emerald { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+    .badge-indigo { background: #eef2ff; color: #3730a3; border: 1px solid #c7d2fe; }
+    .badge-amber { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
+    .badge-slate { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 28px;
+      line-height: 1.3;
+    }
+
+    .subtitle {
+      margin: 0;
+      font-size: 14.8px;
+      color: var(--text-secondary);
+    }
+
+    /* TOC */
+    nav.toc {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 24px;
+      margin-bottom: 22px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    nav.toc h2 {
+      margin: 0 0 10px;
+      font-size: 14px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .toc-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 6px 16px;
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      font-size: 13.2px;
+    }
+
+    .toc-grid a {
+      color: var(--accent-indigo);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .toc-grid a:hover { text-decoration: underline; }
+
+    /* Chapters */
+    section.chapter {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px 28px;
+      margin-bottom: 22px;
+      box-shadow: var(--shadow-md);
+    }
+
+    .chapter-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .chapter-head h2 {
+      margin: 0 0 4px;
+      font-size: 20px;
+      color: var(--text-primary);
+    }
+
+    .chapter-head p {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--text-muted);
+    }
+
+    .ch-num {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-strong);
+      white-space: nowrap;
+    }
+
+    .card-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    .card-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+    }
+
+    .info-card {
+      background: var(--bg-page);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 18px;
+    }
+
+    .info-card h3 {
+      margin: 0 0 6px;
+      font-size: 15px;
+      color: var(--text-primary);
+    }
+
+    .info-card p, .info-card ul {
+      margin: 0;
+      font-size: 13.3px;
+      color: var(--text-secondary);
+    }
+
+    .info-card ul { padding-left: 18px; }
+    .info-card li { margin-bottom: 4px; }
+
+    .svg-wrap {
+      width: 100%;
+      overflow-x: auto;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 16px;
+    }
+
+    svg.diagram {
+      display: block;
+      width: 100%;
+      height: auto;
+      min-width: 820px;
+      font-family: inherit;
+    }
+
+    svg text { font-family: inherit; }
+    .svg-mono { font-family: var(--font-mono) !important; }
+
+    .sub-heading {
+      margin: 18px 0 10px;
+      font-size: 15.5px;
+      color: var(--text-primary);
+    }
+
+    .table-wrap { overflow-x: auto; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.3px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 10px 13px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.9em;
+      background: #f1f5f9;
+      color: #0f172a;
+      padding: 1px 5px;
+      border-radius: 4px;
+      border: 1px solid #e2e8f0;
+    }
+
+    pre {
+      margin: 0 0 14px;
+      padding: 14px 16px;
+      background: var(--bg-code);
+      color: var(--text-code);
+      font-family: var(--font-mono);
+      font-size: 12.4px;
+      line-height: 1.55;
+      border-radius: 8px;
+      overflow-x: auto;
+    }
+
+    pre code {
+      background: transparent;
+      color: inherit;
+      padding: 0;
+      border: none;
+      font-size: inherit;
+    }
+
+    .notice {
+      padding: 13px 16px;
+      border-radius: 8px;
+      font-size: 13.3px;
+      margin-bottom: 12px;
+    }
+
+    .notice-amber {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-left: 4px solid var(--accent-amber);
+      color: #78350f;
+    }
+
+    .notice-rose {
+      background: #fff1f2;
+      border: 1px solid #fecdd3;
+      border-left: 4px solid var(--accent-rose);
+      color: #881337;
+    }
+
+    .notice-blue {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-left: 4px solid var(--accent-blue);
+      color: #1e3a8a;
+    }
+
+    footer {
+      text-align: center;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin-top: 24px;
+    }
+
+    @media (max-width: 900px) {
+      .container { width: 96%; max-width: 96vw; }
+      .card-grid-3, .card-grid-2 { grid-template-columns: 1fr; }
+      section.chapter, header.doc-hero { padding: 18px; }
+    }
+
+    @media print {
+      body { background: #ffffff; padding: 0; }
+      .container { width: 100%; max-width: 100%; }
+      section.chapter, header.doc-hero, nav.toc { box-shadow: none; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Hero -->
+    <header class="doc-hero">
+      <div class="badge-row">
+        <span class="badge badge-emerald">BaseDomain: btczoa.app</span>
+        <span class="badge badge-indigo">App URL: https://*.btczoa.app:8765</span>
+        <span class="badge badge-amber">Tunnel Server: t.btczoa.app:443 (TLS)</span>
+        <span class="badge badge-slate">frp v0.61.1 + Official Caddy v2.8</span>
+      </div>
+      <h1>frp + Caddy 自前リバーストンネル基盤（BaseDomain: <code>btczoa.app</code>）</h1>
+      <p class="subtitle">
+        ベースドメイン <code>btczoa.app</code>（公開サブドメイン：<code>*.btczoa.app</code>）配下にローカルアプリを公開し、トンネルサーバ <code>t.btczoa.app:443</code> 経由で安全に中継する完全OSSリバーストンネルの技術仕様書＆セットアップ手順書です。
+      </p>
+    </header>
+
+    <!-- Table of Contents -->
+    <nav class="toc" aria-label="目次">
+      <h2>Table of Contents（11 Chapters）</h2>
+      <ul class="toc-grid">
+        <li><a href="#ch01">01. Overview &amp; Objectives</a></li>
+        <li><a href="#ch02">02. Architecture Diagrams (Rule.14)</a></li>
+        <li><a href="#ch03">03. Data Processing Flow</a></li>
+        <li><a href="#ch04">04. Core Components &amp; Tree</a></li>
+        <li><a href="#ch05">05. Public Endpoints &amp; CLI Specs</a></li>
+        <li><a href="#ch06">06. External Integrations</a></li>
+        <li><a href="#ch07">07. Configuration &amp; Secrets (.env)</a></li>
+        <li><a href="#ch08">08. Prerequisites</a></li>
+        <li><a href="#ch09">09. Setup &amp; Run Verification</a></li>
+        <li><a href="#ch10">10. Constraints &amp; Recovery</a></li>
+        <li><a href="#ch11">11. Related Services &amp; Files</a></li>
+      </ul>
+    </nav>
+
+    <!-- Chapter 01 -->
+    <section class="chapter" id="ch01">
+      <div class="chapter-head">
+        <div>
+          <h2>01. Overview &amp; Objectives（概要・目的）</h2>
+          <p>サードパーティ製トンネルサービスに依存せず、安全なローカルアプリ公開基盤を自社ドメインで運用する</p>
+        </div>
+        <span class="ch-num">CHAPTER 01</span>
+      </div>
+      <div class="card-grid-3">
+        <div class="info-card">
+          <h3>第三者クラウドの完全排除</h3>
+          <p>通信経路はすべて自社管理VPS（Bastion: <code>18.181.62.101</code>）とベースドメイン <code>btczoa.app</code>（トンネル接続先: <code>t.btczoa.app</code>）で完結します。</p>
+        </div>
+        <div class="info-card">
+          <h3>Cloudflare SSL完結（外部CA不要）</h3>
+          <p>Cloudflare の Universal SSL と 15年有効な <strong>Origin CA 証明書</strong>（<code>certs/origin.pem</code>）のみを使用。公式 <code>caddy:2.8-alpine</code> をビルドなしで即起動できます。</p>
+        </div>
+        <div class="info-card">
+          <h3>社内FWに強い443番トンネル</h3>
+          <p><code>frps</code> のトンネル受付を <strong>TCP 443</strong>、<code>Caddy</code> のリバースプロキシを <strong>TCP/UDP 8765</strong> に分離。社内FWから標準443番でネイティブTLS接続できます。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Chapter 02 -->
+    <section class="chapter" id="ch02">
+      <div class="chapter-head">
+        <div>
+          <h2>02. Architecture Diagrams（ハイレベル &amp; インフラ二重視点）</h2>
+          <p>Rule.14 準拠：論理データフロー図と物理ネットワーク・ポート・暗号化境界図のペア</p>
+        </div>
+        <span class="ch-num">CHAPTER 02</span>
+      </div>
+
+      <h3 class="sub-heading">2-1. ハイレベル構成図（Logical / Functional View）</h3>
+      <div class="svg-wrap">
+        <svg class="diagram" viewBox="0 0 1060 430" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="btczoa.app ハイレベル論理構成図">
+          <defs>
+            <marker id="l-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb" /></marker>
+            <marker id="l-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706" /></marker>
+            <marker id="l-emerald" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" /></marker>
+            <marker id="l-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" /></marker>
+          </defs>
+
+          <!-- Zone 1 -->
+          <rect x="18" y="20" width="214" height="348" rx="12" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5" />
+          <text x="34" y="45" font-size="13" font-weight="700" fill="#1e40af">外部利用者 &amp; Cloudflare DNS</text>
+          <rect x="34" y="72" width="182" height="92" rx="8" fill="#ffffff" stroke="#bfdbfe" stroke-width="1.5" />
+          <text x="46" y="96" font-size="13" font-weight="700" fill="#0f172a">ブラウザ / Webhook</text>
+          <text x="46" y="118" font-size="9.4" class="svg-mono" fill="#2563eb">https://app1.btczoa.app:8765</text>
+          <text x="46" y="136" font-size="9.4" class="svg-mono" fill="#2563eb">https://dev-api.btczoa.app:8765</text>
+          <text x="46" y="154" font-size="9.2" class="svg-mono" fill="#64748b">(CF Proxied時はポート番号不要)</text>
+
+          <rect x="34" y="190" width="182" height="104" rx="8" fill="#ffffff" stroke="#a5b4fc" stroke-width="1.5" />
+          <text x="46" y="214" font-size="13" font-weight="700" fill="#0f172a">Cloudflare DNS (btczoa.app)</text>
+          <text x="46" y="236" font-size="9.4" class="svg-mono" fill="#4f46e5">A t.btczoa.app (DNS Only)</text>
+          <text x="46" y="254" font-size="9.4" class="svg-mono" fill="#4f46e5">CNAME *.btczoa.app → t</text>
+          <text x="46" y="276" font-size="9.6" fill="#64748b">BaseDomain: btczoa.app</text>
+
+          <!-- Zone 2 -->
+          <rect x="292" y="20" width="300" height="348" rx="12" fill="#eef2ff" stroke="#818cf8" stroke-width="1.6" />
+          <text x="308" y="45" font-size="13" font-weight="700" fill="#312e81">トンネルサーバ（t.btczoa.app）</text>
+          <rect x="310" y="70" width="264" height="82" rx="8" fill="#ffffff" stroke="#a5b4fc" stroke-width="1.5" />
+          <text x="326" y="94" font-size="13" font-weight="700" fill="#0f172a">1. Caddy（frp-caddy-edge）</text>
+          <text x="326" y="114" font-size="11" fill="#475569">Origin CA証明書で :8765 HTTPS終端</text>
+          <text x="326" y="133" font-size="10.2" class="svg-mono" fill="#4f46e5">Token Auth (Bearer/Header) / /healthz</text>
+
+          <rect x="310" y="172" width="264" height="84" rx="8" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.8" />
+          <text x="326" y="196" font-size="13" font-weight="700" fill="#92400e">2. frps（frp-tunnel-server）</text>
+          <text x="326" y="216" font-size="11" fill="#78350f">Hostヘッダーから対象frpcを特定</text>
+          <text x="326" y="235" font-size="10.2" class="svg-mono" fill="#b45309">auth.token + TLS強制トンネル</text>
+
+          <rect x="310" y="276" width="264" height="72" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+          <text x="326" y="300" font-size="12.5" font-weight="700" fill="#0f172a">3. Admin Dashboard</text>
+          <text x="326" y="320" font-size="10.2" class="svg-mono" fill="#64748b">127.0.0.1:7500（ローカル限定）</text>
+          <text x="326" y="336" font-size="10.5" fill="#475569">接続トンネル・トラフィック監視</text>
+
+          <line x1="442" y1="152" x2="442" y2="169" stroke="#4f46e5" stroke-width="1.8" marker-end="url(#l-blue)" />
+          <line x1="442" y1="256" x2="442" y2="273" stroke="#64748b" stroke-width="1.5" stroke-dasharray="3 2" marker-end="url(#l-slate)" />
+
+          <!-- Zone 3 -->
+          <rect x="664" y="20" width="378" height="348" rx="12" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.5" />
+          <text x="680" y="45" font-size="13" font-weight="700" fill="#065f46">開発者PC（NAT / 社内FW内）</text>
+          <rect x="680" y="128" width="152" height="150" rx="9" fill="#ffffff" stroke="#10b981" stroke-width="2" />
+          <text x="756" y="154" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">frpc クライアント</text>
+          <text x="756" y="172" text-anchor="middle" font-size="9.8" class="svg-mono" fill="#059669">start-client.sh</text>
+          <line x1="694" y1="184" x2="818" y2="184" stroke="#e2e8f0" stroke-width="1" />
+          <text x="692" y="206" font-size="11" fill="#334155">• t.btczoa.appへ外向き接続</text>
+          <text x="692" y="226" font-size="11" fill="#334155">• サブドメイン登録</text>
+          <text x="692" y="246" font-size="11" fill="#334155">• ローカルポートへ転送</text>
+
+          <rect x="868" y="92" width="156" height="88" rx="8" fill="#ffffff" stroke="#a7f3d0" stroke-width="1.5" />
+          <text x="880" y="116" font-size="12.5" font-weight="700" fill="#0f172a">Web App #1</text>
+          <text x="880" y="136" font-size="10.2" class="svg-mono" fill="#059669">127.0.0.1:3000</text>
+          <text x="880" y="156" font-size="10" class="svg-mono" fill="#64748b">app1.btczoa.app:8765</text>
+
+          <rect x="868" y="210" width="156" height="88" rx="8" fill="#ffffff" stroke="#a7f3d0" stroke-width="1.5" />
+          <text x="880" y="234" font-size="12.5" font-weight="700" fill="#0f172a">API Server #2</text>
+          <text x="880" y="254" font-size="10.2" class="svg-mono" fill="#059669">127.0.0.1:8000</text>
+          <text x="880" y="274" font-size="9.6" class="svg-mono" fill="#64748b">dev-api.btczoa.app:8765</text>
+
+          <!-- Connectors -->
+          <path d="M 216 112 L 306 112" fill="none" stroke="#2563eb" stroke-width="2.2" marker-end="url(#l-blue)" />
+          <text x="261" y="102" text-anchor="middle" font-size="10" font-weight="700" fill="#1d4ed8">① HTTPS</text>
+          <path d="M 306 132 L 216 132" fill="none" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#l-slate)" />
+          <path d="M 125 164 L 125 186" fill="none" stroke="#64748b" stroke-width="1.4" stroke-dasharray="3 2" marker-end="url(#l-slate)" />
+
+          <path d="M 680 192 L 578 204" fill="none" stroke="#d97706" stroke-width="3" marker-end="url(#l-amber)" />
+          <rect x="582" y="150" width="94" height="32" rx="5" fill="#fffbeb" stroke="#fcd34d" stroke-width="1" />
+          <text x="629" y="164" text-anchor="middle" font-size="9.8" font-weight="700" fill="#92400e">⓪ 常時トンネル</text>
+          <text x="629" y="176" text-anchor="middle" font-size="9.2" fill="#b45309">(内 → 外 TLS)</text>
+
+          <path d="M 574 234 L 676 234" fill="none" stroke="#2563eb" stroke-width="2.2" marker-end="url(#l-blue)" />
+          <path d="M 832 180 L 864 148" fill="none" stroke="#059669" stroke-width="2.2" marker-end="url(#l-emerald)" />
+          <path d="M 832 226 L 864 248" fill="none" stroke="#059669" stroke-width="2.2" marker-end="url(#l-emerald)" />
+
+          <rect x="18" y="384" width="1024" height="32" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1" />
+          <line x1="38" y1="400" x2="72" y2="400" stroke="#d97706" stroke-width="3" marker-end="url(#l-amber)" />
+          <text x="82" y="404" font-size="11" fill="#334155">外向きTLSトンネル</text>
+          <line x1="250" y1="400" x2="284" y2="400" stroke="#2563eb" stroke-width="2.2" marker-end="url(#l-blue)" />
+          <text x="294" y="404" font-size="11" fill="#334155">公開HTTPS / トンネル逆転送</text>
+          <line x1="510" y1="400" x2="544" y2="400" stroke="#059669" stroke-width="2.2" marker-end="url(#l-emerald)" />
+          <text x="554" y="404" font-size="11" fill="#334155">ローカルアプリ転送</text>
+        </svg>
+      </div>
+
+      <h3 class="sub-heading">2-2. インフラレベル構成図（Physical / Network / Security View）</h3>
+      <div class="svg-wrap">
+        <svg class="diagram" viewBox="0 0 1060 505" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="btczoa.app インフラ物理構成図">
+          <defs>
+            <marker id="p-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb" /></marker>
+            <marker id="p-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7.5" markerHeight="7.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706" /></marker>
+            <marker id="p-emerald" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" /></marker>
+            <marker id="p-indigo" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#4f46e5" /></marker>
+          </defs>
+
+          <rect x="18" y="20" width="186" height="418" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6 4" />
+          <text x="32" y="44" font-size="12.5" font-weight="700" fill="#334155">Public Internet</text>
+          <rect x="32" y="78" width="158" height="102" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+          <text x="44" y="102" font-size="12.5" font-weight="700" fill="#0f172a">External Client</text>
+          <text x="44" y="122" font-size="10.2" class="svg-mono" fill="#2563eb">TLS 1.3 (TCP/UDP 8765)</text>
+          <text x="44" y="142" font-size="10" class="svg-mono" fill="#475569">SNI: *.btczoa.app</text>
+          <text x="44" y="162" font-size="10" fill="#64748b">HTTPS Proxy :8765</text>
+
+          <rect x="32" y="214" width="158" height="114" rx="8" fill="#ffffff" stroke="#a5b4fc" stroke-width="1.5" />
+          <text x="44" y="238" font-size="12.5" font-weight="700" fill="#0f172a">Cloudflare SSL/Rules</text>
+          <text x="44" y="258" font-size="9.5" class="svg-mono" fill="#4f46e5">A t.btczoa.app (Gray)</text>
+          <text x="44" y="276" font-size="9.4" class="svg-mono" fill="#4f46e5">CNAME *.btczoa.app</text>
+          <text x="44" y="298" font-size="10" fill="#475569">Origin Rule → :8765</text>
+          <text x="44" y="314" font-size="9.5" class="svg-mono" fill="#64748b">SSL: Full (Strict)</text>
+
+          <rect x="240" y="20" width="286" height="418" rx="10" fill="#eef2ff" stroke="#6366f1" stroke-width="1.6" />
+          <text x="256" y="44" font-size="12.5" font-weight="700" fill="#312e81">エッジVPS（Docker: tunnel-net）</text>
+          <rect x="256" y="76" width="254" height="116" rx="8" fill="#ffffff" stroke="#6366f1" stroke-width="1.6" />
+          <text x="270" y="99" font-size="12.5" font-weight="700" fill="#0f172a">Container: frp-caddy-edge</text>
+          <text x="270" y="118" font-size="10.2" class="svg-mono" fill="#2563eb">Public: 8765/tcp+udp (HTTPS)</text>
+          <text x="270" y="138" font-size="10.2" fill="#475569">• 公式 caddy:2.8-alpine（auto_https off）</text>
+          <text x="270" y="156" font-size="10.2" fill="#475569">• Cert: origin.pem/key | Auth: APP_ACCESS_TOKEN</text>
+          <text x="270" y="174" font-size="10.2" class="svg-mono" fill="#4f46e5">401 Guard → Proxy http://frps:8080</text>
+
+          <rect x="292" y="206" width="182" height="22" rx="4" fill="#e0e7ff" />
+          <text x="383" y="221" text-anchor="middle" font-size="10" class="svg-mono" font-weight="700" fill="#3730a3">Bridge: tunnel-net (:8080)</text>
+
+          <rect x="256" y="242" width="254" height="182" rx="8" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.8" />
+          <text x="270" y="265" font-size="12.5" font-weight="700" fill="#92400e">Container: frp-tunnel-server</text>
+          <text x="270" y="285" font-size="10.2" class="svg-mono" fill="#b45309">Public: Host 443 → :7000 (TLS)</text>
+          <text x="270" y="304" font-size="10.2" class="svg-mono" fill="#475569">Internal: HTTP 8080 (非公開)</text>
+          <text x="270" y="323" font-size="10.2" class="svg-mono" fill="#64748b">Admin: 127.0.0.1:7500 (非公開)</text>
+          <line x1="270" y1="336" x2="496" y2="336" stroke="#fde68a" stroke-width="1" />
+          <text x="270" y="356" font-size="10.2" fill="#78350f">• Config: frps/frps.toml (chmod 600)</text>
+          <text x="270" y="375" font-size="10.2" fill="#78350f">• Auth: FRP_AUTH_TOKEN (64hex)</text>
+          <text x="270" y="394" font-size="10.2" fill="#78350f">• 社内FWから標準443番で直結可</text>
+
+          <rect x="552" y="20" width="112" height="418" rx="10" fill="#fff1f2" stroke="#f43f5e" stroke-width="2" stroke-dasharray="6 3" />
+          <text x="608" y="45" text-anchor="middle" font-size="12.5" font-weight="700" fill="#9f1239">社内 NAT / FW</text>
+          <rect x="562" y="90" width="92" height="88" rx="7" fill="#ffe4e6" stroke="#fb7185" stroke-width="1.2" />
+          <text x="608" y="114" text-anchor="middle" font-size="11" font-weight="700" fill="#9f1239">Inbound</text>
+          <text x="608" y="132" text-anchor="middle" font-size="11" font-weight="700" fill="#e11d48">BLOCKED</text>
+          <text x="608" y="154" text-anchor="middle" font-size="9.5" fill="#881337">穴開け不要</text>
+
+          <rect x="562" y="284" width="92" height="120" rx="7" fill="#dcfce7" stroke="#22c55e" stroke-width="1.5" />
+          <text x="608" y="307" text-anchor="middle" font-size="11" font-weight="700" fill="#166534">Outbound</text>
+          <text x="608" y="324" text-anchor="middle" font-size="11" font-weight="700" fill="#15803d">ALLOWED</text>
+          <text x="608" y="346" text-anchor="middle" font-size="9.5" class="svg-mono" fill="#166534">TCP 443</text>
+          <text x="608" y="362" text-anchor="middle" font-size="9.2" class="svg-mono" fill="#166534">(Native TLS)</text>
+          <text x="608" y="388" text-anchor="middle" font-size="9.2" fill="#14532d">Stateful双方向</text>
+
+          <rect x="690" y="20" width="352" height="418" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="1.6" />
+          <text x="706" y="44" font-size="12.5" font-weight="700" fill="#065f46">開発PC（127.0.0.1 Loopback）</text>
+          <rect x="706" y="176" width="148" height="176" rx="8" fill="#ffffff" stroke="#10b981" stroke-width="1.8" />
+          <text x="780" y="200" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f172a">frpc Binary</text>
+          <text x="780" y="218" text-anchor="middle" font-size="10" class="svg-mono" fill="#059669">client/bin/frpc</text>
+          <line x1="718" y1="229" x2="842" y2="229" stroke="#e2e8f0" stroke-width="1" />
+          <text x="716" y="250" font-size="10.2" fill="#334155">• client/frpc.toml</text>
+          <text x="716" y="272" font-size="10.2" fill="#334155">• tls.enable = true</text>
+          <text x="716" y="294" font-size="10.2" fill="#334155">• Auth Token送信</text>
+          <text x="716" y="316" font-size="10.2" fill="#334155">• 127.0.0.1へ中継</text>
+
+          <rect x="886" y="110" width="140" height="104" rx="8" fill="#ffffff" stroke="#6ee7b7" stroke-width="1.5" />
+          <text x="898" y="134" font-size="12.5" font-weight="700" fill="#0f172a">Web App</text>
+          <text x="898" y="154" font-size="10.2" class="svg-mono" fill="#059669">127.0.0.1:3000</text>
+          <text x="898" y="176" font-size="10" fill="#475569">平文HTTP</text>
+
+          <rect x="886" y="256" width="140" height="104" rx="8" fill="#ffffff" stroke="#6ee7b7" stroke-width="1.5" />
+          <text x="898" y="280" font-size="12.5" font-weight="700" fill="#0f172a">API Server</text>
+          <text x="898" y="300" font-size="10.2" class="svg-mono" fill="#059669">127.0.0.1:8000</text>
+          <text x="898" y="322" font-size="10" fill="#475569">平文HTTP</text>
+
+          <!-- Connectors -->
+          <path d="M 190 126 L 252 126" fill="none" stroke="#2563eb" stroke-width="2.2" marker-end="url(#p-blue)" />
+          <path d="M 256 170 L 194 242" fill="none" stroke="#4f46e5" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#p-indigo)" />
+          <line x1="383" y1="192" x2="383" y2="238" stroke="#4f46e5" stroke-width="2" marker-end="url(#p-indigo)" />
+
+          <path d="M 706 308 L 514 308" fill="none" stroke="#d97706" stroke-width="3.2" marker-end="url(#p-amber)" />
+          <rect x="530" y="246" width="156" height="30" rx="5" fill="#fffbeb" stroke="#fbbf24" stroke-width="1" />
+          <text x="608" y="259" text-anchor="middle" font-size="9.5" font-weight="700" fill="#92400e">Outbound TLS Tunnel</text>
+          <text x="608" y="271" text-anchor="middle" font-size="9" class="svg-mono" fill="#b45309">t.btczoa.app:443</text>
+
+          <path d="M 510 378 L 702 378" fill="none" stroke="#2563eb" stroke-width="2.2" stroke-dasharray="6 3" marker-end="url(#p-blue)" />
+          <path d="M 854 220 L 882 172" fill="none" stroke="#059669" stroke-width="2.2" marker-end="url(#p-emerald)" />
+          <path d="M 854 292 L 882 310" fill="none" stroke="#059669" stroke-width="2.2" marker-end="url(#p-emerald)" />
+
+          <rect x="18" y="456" width="1024" height="34" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1" />
+          <line x1="36" y1="473" x2="70" y2="473" stroke="#d97706" stroke-width="3.2" marker-end="url(#p-amber)" />
+          <text x="80" y="477" font-size="11.2" fill="#334155">外向きTLSトンネル</text>
+          <line x1="250" y1="473" x2="284" y2="473" stroke="#2563eb" stroke-width="2.2" marker-end="url(#p-blue)" />
+          <text x="294" y="477" font-size="11.2" fill="#334155">公開HTTPS / 逆転送</text>
+          <line x1="475" y1="473" x2="509" y2="473" stroke="#4f46e5" stroke-width="2" marker-end="url(#p-indigo)" />
+          <text x="519" y="477" font-size="11.2" fill="#334155">Docker内部 / Origin Rule</text>
+          <line x1="705" y1="473" x2="739" y2="473" stroke="#059669" stroke-width="2.2" marker-end="url(#p-emerald)" />
+          <text x="749" y="477" font-size="11.2" fill="#334155">Loopback転送（127.0.0.1）</text>
+        </svg>
+      </div>
+    </section>
+
+    <!-- Chapter 03 -->
+    <section class="chapter" id="ch03">
+      <div class="chapter-head">
+        <div>
+          <h2>03. Data Processing Flow（通信処理シーケンス）</h2>
+          <p>開発PCからのトンネル確立〜外部HTTPSリクエスト処理〜レスポンス返却までの4段階</p>
+        </div>
+        <span class="ch-num">CHAPTER 03</span>
+      </div>
+
+      <div class="svg-wrap">
+        <svg class="diagram" viewBox="0 0 1060 130" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="4ステップ通信フロー">
+          <defs>
+            <marker id="fl-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#4f46e5" /></marker>
+          </defs>
+          <rect x="16" y="18" width="225" height="94" rx="10" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.6" />
+          <text x="30" y="44" font-size="12" font-weight="700" fill="#92400e">STEP 1: トンネル確立</text>
+          <text x="30" y="66" font-size="11" fill="#78350f">frpc → t.btczoa.app:443</text>
+          <text x="30" y="86" font-size="10.5" fill="#b45309">TLS + Token認証・app1登録</text>
+
+          <line x1="241" y1="65" x2="279" y2="65" stroke="#4f46e5" stroke-width="2" marker-end="url(#fl-arrow)" />
+
+          <rect x="284" y="18" width="225" height="94" rx="10" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.6" />
+          <text x="298" y="44" font-size="12" font-weight="700" fill="#1e40af">STEP 2: HTTPS終端</text>
+          <text x="298" y="66" font-size="11" fill="#1e3a8a">Client → Caddy (:8765)</text>
+          <text x="298" y="86" font-size="10.5" fill="#2563eb">*.btczoa.app 復号・認可</text>
+
+          <line x1="509" y1="65" x2="547" y2="65" stroke="#4f46e5" stroke-width="2" marker-end="url(#fl-arrow)" />
+
+          <rect x="552" y="18" width="225" height="94" rx="10" fill="#eef2ff" stroke="#6366f1" stroke-width="1.6" />
+          <text x="566" y="44" font-size="12" font-weight="700" fill="#312e81">STEP 3: トンネル逆転送</text>
+          <text x="566" y="66" font-size="11" fill="#3730a3">Caddy → frps:8080 → frpc</text>
+          <text x="566" y="86" font-size="10.5" fill="#4f46e5">Host名で対象セッションへ配信</text>
+
+          <line x1="777" y1="65" x2="815" y2="65" stroke="#4f46e5" stroke-width="2" marker-end="url(#fl-arrow)" />
+
+          <rect x="820" y="18" width="225" height="94" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="1.6" />
+          <text x="834" y="44" font-size="12" font-weight="700" fill="#065f46">STEP 4: ローカル応答</text>
+          <text x="834" y="66" font-size="11" fill="#065f46">frpc → 127.0.0.1:3000</text>
+          <text x="834" y="86" font-size="10.5" fill="#059669">同じトンネル経由で返却</text>
+        </svg>
+      </div>
+    </section>
+
+    <!-- Chapter 04 -->
+    <section class="chapter" id="ch04">
+      <div class="chapter-head">
+        <div>
+          <h2>04. Core Components &amp; Repository Layout（ディレクトリ構成）</h2>
+          <p><code>/mnt/d/frp-caddy-tunnel/</code> 配下の各ファイルと責務</p>
+        </div>
+        <span class="ch-num">CHAPTER 04</span>
+      </div>
+      <pre><code>frp-caddy-tunnel/
+├── .env.example              # 環境変数テンプレート（btczoa.app / t.btczoa.app 既定）
+├── .gitignore                # .env / certs/*.pem,*.key / frps.toml / frpc.toml を除外
+├── docker-compose.yml        # 公式 caddy:2.8-alpine + frp-tunnel-server 定義（ビルド不要）
+├── caddy/
+│   └── Caddyfile             # auto_https off + Origin CA(:8765) + APP_ACCESS_TOKEN 認証
+├── certs/                    # Cloudflare Origin CA 証明書配置先（origin.pem / origin.key）
+├── frps/
+│   └── frps.toml.tmpl        # scripts/init.sh でレンダリングする frps 設定雛形
+├── client/
+│   ├── frpc.toml.example     # 開発PC向けクライアント設定テンプレート
+│   └── start-client.sh       # frpc 自動ダウンロード＆起動スクリプト（--quick対応）
+├── scripts/
+│   ├── init.sh               # .env 初期化・ランダムトークン生成・toml生成
+│   ├── deploy.sh             # 証明書・設定チェック + docker compose up -d
+│   ├── verify.sh             # DNS / コンテナ / Origin HTTPS(:8765) / 認証(401) / TCP 443 一括検証
+│   └── teardown.sh           # コンテナ安全停止
+└── README.html               # 本ドキュメント</code></pre>
+    </section>
+
+    <!-- Chapter 05 -->
+    <section class="chapter" id="ch05">
+      <div class="chapter-head">
+        <div>
+          <h2>05. Public Endpoints &amp; CLI Specs（エンドポイント・スクリプト仕様）</h2>
+          <p>公開URL・ポート・運用スクリプトのインターフェース一覧</p>
+        </div>
+        <span class="ch-num">CHAPTER 05</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>エンドポイント / コマンド</th>
+              <th>プロトコル / 対象</th>
+              <th>用途・動作仕様</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>https://t.btczoa.app:8765/healthz</code></td>
+              <td>HTTPS (TCP 8765)</td>
+              <td>エッジCaddyの稼働確認エンドポイント（正常時 <code>200 OK</code>）</td>
+            </tr>
+            <tr>
+              <td><code>https://&lt;sub&gt;.btczoa.app:8765</code></td>
+              <td>HTTPS / WSS (TCP/UDP 8765)</td>
+              <td><code>frpc</code> で登録した <code>subdomain</code> 宛のトラフィックをローカルへ逆転送（<code>Authorization: Bearer</code> または <code>X-Access-Token</code> 必須、不一致時は <code>401</code>）</td>
+            </tr>
+            <tr>
+              <td><code>t.btczoa.app:443</code></td>
+              <td>TCP (TLS 1.3強制)</td>
+              <td><code>frpc</code> → <code>frps</code>（コンテナ内7000番へマップ）のトンネル制御・データチャネル</td>
+            </tr>
+            <tr>
+              <td><code>http://127.0.0.1:7500</code></td>
+              <td>HTTP (サーバローカル限定)</td>
+              <td><code>frps</code> 管理ダッシュボード（外部非公開。SSH転送経由で閲覧）</td>
+            </tr>
+            <tr>
+              <td><code>./client/start-client.sh --quick app1 3000</code></td>
+              <td>Local CLI</td>
+              <td><code>frpc</code> 未導入でも自動DLし、<code>127.0.0.1:3000</code> を <code>https://app1.btczoa.app:8765</code> へ即公開</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Chapter 06 -->
+    <section class="chapter" id="ch06">
+      <div class="chapter-head">
+        <div>
+          <h2>06. External Integrations（外部連携仕様）</h2>
+          <p>DNS解決・ワイルドカード証明書発行・クライアントバイナリ取得の外部連携先</p>
+        </div>
+        <span class="ch-num">CHAPTER 06</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>連携先</th>
+              <th>プロトコル / 権限</th>
+              <th>役割</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Cloudflare DNS &amp; Edge</strong>（<code>btczoa.app</code>）</td>
+              <td>DNS + Universal SSL + Origin Rules</td>
+              <td><code>*.btczoa.app</code> のHTTPS終端とポート <code>8765</code> へのオリジン転送、<code>t.btczoa.app</code>（DNS Only）の解決</td>
+            </tr>
+            <tr>
+              <td><strong>Cloudflare Origin CA</strong></td>
+              <td>静的証明書（<code>certs/origin.pem</code> / <code>origin.key</code>）</td>
+              <td>Cloudflare ↔ VPS(:8765) 間の Full (Strict) 暗号化（最長15年有効・外部CA不要）</td>
+            </tr>
+            <tr>
+              <td><strong>GitHub Releases</strong>（<code>fatedier/frp</code>）</td>
+              <td>HTTPS（クライアント初回起動時のみ）</td>
+              <td><code>client/start-client.sh</code> がOS/CPUに合った <code>frpc</code> 単一バイナリを自動取得</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Chapter 07 -->
+    <section class="chapter" id="ch07">
+      <div class="chapter-head">
+        <div>
+          <h2>07. Configuration &amp; Secrets（<code>.env</code> 環境変数一覧）</h2>
+          <p>すべての必須・任意環境変数（実シークレットは <code>.env</code> のみに格納しGit管理外とする）</p>
+        </div>
+        <span class="ch-num">CHAPTER 07</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>変数名</th>
+              <th>必須</th>
+              <th>既定値 / 例</th>
+              <th>説明</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>BASE_DOMAIN</code></td>
+              <td>Yes</td>
+              <td><code>btczoa.app</code></td>
+              <td>アプリ公開用のベースドメイン（ワイルドカード：<code>*.btczoa.app</code>）</td>
+            </tr>
+            <tr>
+              <td><code>TUNNEL_SERVER_HOST</code></td>
+              <td>Yes</td>
+              <td><code>t.btczoa.app</code></td>
+              <td>トンネルサーバのDNS名（<code>frpc</code> 接続先：<code>t.btczoa.app:443</code>）</td>
+            </tr>
+            <tr>
+              <td><code>FRP_AUTH_TOKEN</code></td>
+              <td>Yes</td>
+              <td><code>&lt;AUTO_GENERATED_64HEX&gt;</code></td>
+              <td><code>frps</code> / <code>frpc</code> 間の共有認証トークン（<code>init.sh</code> が自動生成）</td>
+            </tr>
+            <tr>
+              <td><code>APP_ACCESS_TOKEN</code></td>
+              <td>Yes</td>
+              <td><code>&lt;AUTO_GENERATED_64HEX&gt;</code></td>
+              <td>エッジCaddyのアクセストークン認証用（<code>Authorization: Bearer</code> / <code>X-Access-Token</code> 検証。未設定時はFail-Closedで起動停止）</td>
+            </tr>
+            <tr>
+              <td><code>FRP_BIND_PORT</code></td>
+              <td>No</td>
+              <td><code>443</code></td>
+              <td><code>frps</code> トンネル受付ホストポート（コンテナ内7000番へマッピング）</td>
+            </tr>
+            <tr>
+              <td><code>CADDY_HTTPS_PORT</code></td>
+              <td>No</td>
+              <td><code>8765</code></td>
+              <td><code>Caddy</code> リバースプロキシのHTTPS公開ポート（<code>https://*.btczoa.app:8765</code>）</td>
+            </tr>
+            <tr>
+              <td><code>FRP_VHOST_HTTP_PORT</code></td>
+              <td>No</td>
+              <td><code>8080</code></td>
+              <td>Caddy → frps 間のDocker内部HTTP転送ポート（外部非公開）</td>
+            </tr>
+            <tr>
+              <td><code>FRP_DASHBOARD_PORT</code></td>
+              <td>No</td>
+              <td><code>7500</code></td>
+              <td><code>frps</code> 管理UIポート（<code>127.0.0.1</code> 限定バインド）</td>
+            </tr>
+            <tr>
+              <td><code>FRP_TLS_FORCE</code></td>
+              <td>No</td>
+              <td><code>true</code></td>
+              <td>トンネル通信のTLS暗号化強制（Caddy WSS終端時のみ <code>false</code>）</td>
+            </tr>
+            <tr>
+              <td><code>FRP_DASHBOARD_USER</code></td>
+              <td>No</td>
+              <td><code>admin</code></td>
+              <td>管理UIログインユーザー名</td>
+            </tr>
+            <tr>
+              <td><code>FRP_DASHBOARD_PASSWORD</code></td>
+              <td>Yes</td>
+              <td><code>&lt;AUTO_GENERATED_32HEX&gt;</code></td>
+              <td>管理UIパスワード（<code>init.sh</code> が自動生成）</td>
+            </tr>
+            <tr>
+              <td><code>FRP_VERSION</code></td>
+              <td>No</td>
+              <td><code>0.61.1</code></td>
+              <td><code>client/start-client.sh</code> が取得する <code>frpc</code> のバージョン</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Chapter 08 -->
+    <section class="chapter" id="ch08">
+      <div class="chapter-head">
+        <div>
+          <h2>08. Prerequisites（前提条件）</h2>
+          <p>エッジサーバ側および開発PC側で事前に準備するもの</p>
+        </div>
+        <span class="ch-num">CHAPTER 08</span>
+      </div>
+      <div class="card-grid-2">
+        <div class="info-card">
+          <h3>エッジサーバ（Linux VPS / Cloud VM）</h3>
+          <ul>
+            <li>OS: Ubuntu 22.04+ / Debian 12+（1 vCPU / 512MB〜1GB RAM で十分動作）</li>
+            <li>ランタイム: Docker Engine + Docker Compose v2, Python 3, curl</li>
+            <li>受信ファイアウォール許可: <code>TCP 443</code>（<code>frps</code> トンネル）, <code>TCP/UDP 8765</code>（<code>Caddy</code> Origin HTTPS）</li>
+            <li>Cloudflare Origin CA 証明書（<code>certs/origin.pem</code> &amp; <code>certs/origin.key</code>）</li>
+          </ul>
+        </div>
+        <div class="info-card">
+          <h3>DNS &amp; 開発PC</h3>
+          <ul>
+            <li>Cloudflare 設定:<br />
+              ① <code>A t.btczoa.app</code> → VPS IP（<strong>DNS Only / 灰色雲</strong>）<br />
+              ② <code>CNAME app1.btczoa.app</code>（または <code>*.btczoa.app</code>）→ <code>t.btczoa.app</code>（<strong>Proxied / オレンジ雲</strong>）<br />
+              ③ Origin Rule で <code>*.btczoa.app</code> の宛先ポートを <strong><code>8765</code></strong> に指定、SSLモードを <strong>Full (Strict)</strong> に設定</li>
+            <li>開発PC: macOS / Linux / WSL2（<code>curl</code>, <code>tar</code>）または Windows版 <code>frpc.exe</code></li>
+            <li>社内FWから外向き <code>TCP 443</code>（<code>t.btczoa.app:443</code>）が疎通すること</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Chapter 09 -->
+    <section class="chapter" id="ch09">
+      <div class="chapter-head">
+        <div>
+          <h2>09. Setup &amp; Run Verification（セットアップ＆動作確認手順）</h2>
+          <p>そのままコピー＆ペーストして実行できる導入手順</p>
+        </div>
+        <span class="ch-num">CHAPTER 09</span>
+      </div>
+
+      <h3 class="sub-heading">Step 1：Cloudflare DNS・Origin CA証明書・Origin Rule 設定</h3>
+      <pre><code># 1) DNSレコード登録
+#   トンネル接続先（必須・灰色雲）:  Type: A      Name: t.btczoa.app     Content: &lt;VPS IP&gt;       Proxy: OFF (DNS Only)
+#   公開アプリ用（オレンジ雲）:      Type: CNAME  Name: app1.btczoa.app  Content: t.btczoa.app   Proxy: ON  (Proxied)
+#   ※ ワイルドカードでまとめて公開する場合は Name: *.btczoa.app（既存の dns/wiki 等は自動優先）
+
+# 2) Cloudflare Origin CA 証明書を発行（15年有効・無料）
+#   Cloudflare Dashboard → btczoa.app → SSL/TLS → Origin Server → Create Certificate
+#   対象ホスト名: btczoa.app, *.btczoa.app
+#   発行された証明書を certs/origin.pem、秘密鍵を certs/origin.key に保存（chmod 600 certs/origin.key）
+
+# 3) Cloudflare Origin Rule（Freeプラン無料枠）でオリジンポートを 8765 に指定
+#   Rules → Origin Rules → Create rule:
+#   When: Hostname ends with ".btczoa.app" AND Hostname != "t.btczoa.app"
+#   Then: Destination Port → Rewrite to 8765
+#   SSL/TLS → Overview → Encryption mode: Full (strict)</code></pre>
+
+      <h3 class="sub-heading">Step 2：エッジサーバ初期化・起動・疎通検証</h3>
+      <pre><code># 1. プロジェクトディレクトリへ移動し、.env と frps.toml を自動生成
+cd frp-caddy-tunnel
+./scripts/init.sh
+
+# 2. certs/origin.pem と certs/origin.key を配置済みであることを確認して起動（ビルド不要）
+./scripts/deploy.sh
+
+# 3. DNS・コンテナ・Origin HTTPS(:8765)・トンネルポート(:443)を一括検証
+./scripts/verify.sh</code></pre>
+
+      <h3 class="sub-heading">Step 3：開発PCからローカルアプリを公開</h3>
+      <pre><code># 方法A: client/frpc.toml を使って起動（例: localhost:3000 → https://app1.btczoa.app:8765）
+./client/start-client.sh
+
+# 方法B: 設定ファイルを編集せずワンコマンドで一時公開
+./client/start-client.sh --quick dev-api 8000
+
+# 動作確認（直接 :8765 確認時は -k、Cloudflare Proxied 経由時はポート番号・-k 不要）
+curl -k https://t.btczoa.app:8765/healthz
+
+# 未認証は 401 Unauthorized（エッジCaddyで遮断）
+curl -k -I https://app1.btczoa.app:8765
+
+# トークン付きアクセス（Bearer または X-Access-Token のいずれかを指定）
+curl -k -I -H "Authorization: Bearer &lt;APP_ACCESS_TOKEN&gt;" https://app1.btczoa.app:8765
+curl -k -I -H "X-Access-Token: &lt;APP_ACCESS_TOKEN&gt;" https://app1.btczoa.app:8765</code></pre>
+
+      <h3 class="sub-heading">Step 4：管理ダッシュボードの安全な閲覧（任意）</h3>
+      <pre><code># VPSの 127.0.0.1:7500 をSSHポートフォワードしてブラウザで http://127.0.0.1:7500 を開く
+ssh -N -L 7500:127.0.0.1:7500 user@t.btczoa.app</code></pre>
+    </section>
+
+    <!-- Chapter 10 -->
+    <section class="chapter" id="ch10">
+      <div class="chapter-head">
+        <div>
+          <h2>10. Constraints &amp; Recovery（制約事項・トラブル復旧）</h2>
+          <p>運用時によくある落とし穴と対処手順</p>
+        </div>
+        <span class="ch-num">CHAPTER 10</span>
+      </div>
+      <div class="notice notice-amber">
+        <strong>既存サブドメインとの衝突に注意（<code>btczoa.app</code> 運用時）：</strong><br />
+        Cloudflare DNS では明示的な既存レコード（例：<code>api.btczoa.app</code>、<code>dns.btczoa.app</code>、<code>wiki.btczoa.app</code>、<code>t.btczoa.app</code>）がワイルドカード（<code>*.btczoa.app</code>）より常に優先されます。<code>frpc.toml</code> の <code>subdomain</code> には既存レコードと重複しない名前（例：<code>app1</code>、<code>dev-api</code>）を指定してください。
+      </div>
+      <div class="notice notice-amber">
+        <strong><code>t.btczoa.app</code> だけは必ず「DNS Only（灰色雲）」にする：</strong><br />
+        <code>t.btczoa.app:443</code> は <code>frpc</code> の生TLSトンネル接続先のため、オレンジ雲（Proxied）にすると接続できません。アプリ公開用のサブドメインのみ必要に応じてオレンジ雲＋Origin Rule（`:8765`）にします。
+      </div>
+      <div class="notice notice-blue">
+        <strong>Origin CA 証明書の性質について：</strong><br />
+        Cloudflare Origin CA 証明書は「Cloudflare エッジからオリジンVPSへの暗号化専用」のため、VPSの `:8765` へ直接ブラウザでアクセスすると証明書警告が出ます（正常動作です）。Cloudflare経由の <code>https://app1.btczoa.app</code> からは正規の信頼されたSSLとして表示されます。
+      </div>
+      <div class="notice notice-blue">
+        <strong>エッジ・アクセストークン認証（<code>APP_ACCESS_TOKEN</code>）の仕様：</strong><br />
+        <code>https://*.btczoa.app:8765</code> 宛の全リクエストは Caddy エッジで <code>Authorization: Bearer &lt;APP_ACCESS_TOKEN&gt;</code> または <code>X-Access-Token: &lt;APP_ACCESS_TOKEN&gt;</code> を検証します（不一致時は <code>401 Unauthorized</code>）。バックエンド側へ転送する際、<code>X-Access-Token</code> ヘッダーは自動除去されます。ヘルスチェック用の <code>https://t.btczoa.app:8765/healthz</code> は認証対象外です。
+      </div>
+      <div class="notice notice-rose">
+        <strong>コンテナ復旧手順：</strong><br />
+        <code>docker compose logs -f caddy</code> で <code>certs/origin.pem</code> / <code>origin.key</code> の読み込みエラーがないか確認してください。設定変更後は <code>./scripts/init.sh &amp;&amp; ./scripts/deploy.sh</code> で即時反映されます。
+      </div>
+    </section>
+
+    <!-- Chapter 11 -->
+    <section class="chapter" id="ch11">
+      <div class="chapter-head">
+        <div>
+          <h2>11. Related Services &amp; Companion Docs（関連資料）</h2>
+          <p>あわせて参照できるアーキテクチャ解説・比較ドキュメント</p>
+        </div>
+        <span class="ch-num">CHAPTER 11</span>
+      </div>
+      <div class="card-grid-2">
+        <div class="info-card">
+          <h3>関連構成図（/mnt/d/html/）</h3>
+          <ul>
+            <li><code>../html/ngrok-architecture.html</code> — ngrok の基本仕組み（論理＋物理SVG）</li>
+            <li><code>../html/selfhosted-ngrok-oss.html</code> — OSS 3製品（frp / sish / Pangolin）の3タブ徹底比較</li>
+          </ul>
+        </div>
+        <div class="info-card">
+          <h3>DNS 登録自動化（btczoa.app）</h3>
+          <ul>
+            <li><code>t.btczoa.app</code>（A）および <code>*.btczoa.app</code>（CNAME）のレコード登録は、既存の <code>cloudflare-dns-manager</code> / <code>dns-record-creator</code> スキル（<code>dns.btczoa.app</code>）経由でも管理可能です。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      frp + Caddy Self-Hosted Reverse Tunnel Specification (BaseDomain: btczoa.app / Tunnel: t.btczoa.app) — Standalone HTML/SVG (Rule.11 / Rule.12 Archetype C / Rule.14 Compliant)
+    </footer>
+  </div>
+</body>
+</html>

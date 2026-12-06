@@ -1,0 +1,21 @@
+# Generated from frps/frps.toml.tmpl by scripts/init.sh — DO NOT commit frps/frps.toml
+
+# Internal container port 7000 (mapped from host port 443 via docker-compose.yml)
+bindPort = 7000
+vhostHTTPPort = __FRP_VHOST_HTTP_PORT__
+subDomainHost = "__BASE_DOMAIN__"
+
+# Shared token authentication for frpc clients
+auth.method = "token"
+auth.token = "__FRP_AUTH_TOKEN__"
+
+# Enforce TLS encryption on the frp control/data tunnel
+transport.tls.force = __FRP_TLS_FORCE__
+
+# Local-only Admin Dashboard (exposed only on 127.0.0.1:7500 via docker-compose)
+webServer.addr = "0.0.0.0"
+webServer.port = __FRP_DASHBOARD_PORT__
+webServer.user = "__FRP_DASHBOARD_USER__"
+webServer.password = "__FRP_DASHBOARD_PASSWORD__"
+
+log.level = "info"
